@@ -111,16 +111,18 @@ function detectStack(files, repository = {}) {
   return found;
 }
 
-function badgeMarkdown(name) {
+function badgeHtml(name) {
   const [label, color, logo] = BADGES[name];
   const url = `https://img.shields.io/badge/${encodeURIComponent(label)}-${color}?style=flat-square&logo=${encodeURIComponent(logo)}&logoColor=white`;
-  return `![${label}](${url})`;
+  return `<img src="${url.replace(/&/g, '&amp;')}" alt="${label}" />`;
 }
 
 function renderStack(technologies, repositoryCount) {
   const ordered = Object.keys(BADGES).filter((name) => technologies.has(name));
-  const badges = ordered.length ? ordered.map(badgeMarkdown).join(' ') : '_No supported stack markers found yet._';
-  return `### Automatically detected stack\n\n${badges}\n\n_Scanned ${repositoryCount} owned repositories (including private repositories accessible to the configured token)._`;
+  const badges = ordered.length
+    ? ordered.map(badgeHtml).join(' ')
+    : '<span>No supported stack markers found yet.</span>';
+  return `<h3>Automatically detected stack</h3>\n\n<p align="center">${badges}</p>\n\n<p align="center">Scanned ${repositoryCount} owned repositories (including private repositories accessible to the configured token).</p>`;
 }
 
 function replaceAutoStack(readme, replacement) {

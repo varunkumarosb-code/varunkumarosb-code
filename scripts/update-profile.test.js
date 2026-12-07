@@ -44,6 +44,9 @@ test('renders deterministic flat-square Shields badges and repository scan count
   const result = renderStack(new Set(['Vercel', 'JavaScript']), 2);
   assert.ok(result.indexOf('JavaScript') < result.indexOf('Vercel'));
   assert.match(result, /style=flat-square/);
+  assert.match(result, /<p align="center">/);
+  assert.match(result, /<img src=/);
+  assert.equal(result.includes("!["), false);
   assert.match(result, /Scanned 2 owned repositories/);
 });
 
@@ -116,9 +119,9 @@ test('generates a self-contained dark stats SVG with requested totals', () => {
   const svg = generateStatsSvg({
     totalCommits: 1234, pullRequestsOpened: 24, pullRequestsMerged: 17, contributedRepos: 6, stars: 89,
   });
-  assert.match(svg, /<svg[^>]+width="680"/);
-  assert.match(svg, /fill="#0d1117"/);
-  assert.match(svg, /stroke="#30363d"/);
+  assert.match(svg, /<svg[^>]+width="495"/);
+  assert.match(svg, /rx="10" ry="10" fill="#0d1117" stroke="#30363d"/);
+  assert.match(svg, /@keyframes metric-fade/);
   assert.match(svg, /fill="#f0a23b"/);
   assert.match(svg, />1,234</);
   assert.match(svg, />24</);
@@ -130,6 +133,9 @@ test('generates a self-contained dark stats SVG with requested totals', () => {
 
 test('generates language SVGs with proportional bars, colors, and escaped labels', () => {
   const svg = generateLanguagesSvg({ JavaScript: 750, Python: 250, 'C&Plus': 1 });
+  assert.match(svg, /<svg[^>]+width="495"/);
+  assert.match(svg, /rx="10" ry="10" fill="#0d1117" stroke="#30363d"/);
+  assert.match(svg, /@keyframes language-grow/);
   assert.match(svg, /JavaScript/);
   assert.match(svg, /74\.9%/);
   assert.match(svg, /Python/);

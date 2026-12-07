@@ -1,29 +1,47 @@
-# Hi, I'm Varun 👋
+<div align="center">
 
-I build software across the web and cloud-native ecosystem, and use this profile to share what I'm exploring and shipping.
+<h1>Hi, I'm Varun 👋</h1>
 
-![Profile views](https://komarev.com/ghpvc/?username=varunkumarosb-code&style=flat-square&color=blueviolet)
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;size=20&amp;duration=3500&amp;pause=900&amp;color=F0A23B&amp;center=true&amp;vCenter=true&amp;width=495&amp;height=80&amp;lines=Founder+%26+Lead+Engineer+%40+CnG+Soft;Cloud-Native+Architect+%26+Full-Stack+Developer;TypeScript+%E2%80%A2+Python+%E2%80%A2+Go+%E2%80%A2+Cloudflare" alt="Founder and Lead Engineer at CnG Soft; Cloud-Native Architect and Full-Stack Developer; TypeScript, Python, Go, and Cloudflare" width="495" style="max-width:100%;height:auto;">
 
-## Technology stack
+<p>I build software across the web and cloud-native ecosystem, and use this profile to share what I'm exploring and shipping.</p>
+
+<img src="https://komarev.com/ghpvc/?username=varunkumarosb-code&amp;style=flat-square&amp;color=blueviolet" alt="Profile views" width="140">
+
+</div>
+
+<div align="center">
+
+<h2>Technology stack</h2>
 
 <!-- AUTO-STACK:START -->
 
-### Automatically detected stack
+<h3>Automatically detected stack</h3>
 
-_Stack badges are populated automatically from the root manifests and configuration files in repositories owned by this account._
+<p align="center">Stack badges are populated automatically from the root manifests and configuration files in repositories owned by this account.</p>
 
 <!-- AUTO-STACK:END -->
 
-## GitHub activity
+</div>
 
-[![GitHub Streak](https://streak-stats.demolab.com?user=varunkumarosb-code&theme=dark&hide_border=true)](https://git.io/streak-stats)
+<div align="center">
 
-![GitHub Stats](./assets/stats.svg)
+<h2>GitHub activity</h2>
 
-![Top Languages](./assets/languages.svg)
+<img src="https://streak-stats.demolab.com?user=varunkumarosb-code&amp;theme=dark&amp;border=30363d" alt="GitHub Streak" width="495" style="max-width:100%;height:auto;border-radius:10px;">
 
-## CnG Soft & dual-remote workflow
+<img src="./assets/stats.svg" alt="GitHub Stats" width="495" style="max-width:100%;height:auto;">
 
-At **CnG Soft**, I value quality-first engineering: clear, maintainable code, thoughtful reviews, and dependable delivery.
+<img src="./assets/languages.svg" alt="Top Languages" width="495" style="max-width:100%;height:auto;">
 
-My **dual-remote Git workflow** keeps changes synchronized across configured origins while preserving a clear, reviewable history.
+</div>
+
+<div align="center">
+
+<h2>CnG Soft &amp; dual-remote workflow</h2>
+
+<p>At <strong>CnG Soft</strong>, I value quality-first engineering: clear, maintainable code, thoughtful reviews, and dependable delivery.</p>
+
+<p>My <strong>dual-remote Git workflow</strong> keeps changes synchronized across configured origins while preserving a clear, reviewable history.</p>
+
+</div>
