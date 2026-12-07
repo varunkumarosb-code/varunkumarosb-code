@@ -1,31 +1,49 @@
-# Hi, I'm Varun 👋
+<div align="center">
 
-I build software across the web and cloud-native ecosystem, and use this profile to share what I'm exploring and shipping.
+<h1>Hi, I'm Varun 👋</h1>
 
-![Profile views](https://komarev.com/ghpvc/?username=varunkumarosb-code&style=flat-square&color=blueviolet)
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;size=20&amp;duration=3500&amp;pause=900&amp;color=F0A23B&amp;center=true&amp;vCenter=true&amp;width=495&amp;height=80&amp;lines=Founder+%26+Lead+Engineer+%40+CnG+Soft;Cloud-Native+Architect+%26+Full-Stack+Developer;TypeScript+%E2%80%A2+Python+%E2%80%A2+Go+%E2%80%A2+Cloudflare" alt="Founder and Lead Engineer at CnG Soft; Cloud-Native Architect and Full-Stack Developer; TypeScript, Python, Go, and Cloudflare" width="495" style="max-width:100%;height:auto;">
 
-## Technology stack
+<p>I build software across the web and cloud-native ecosystem, and use this profile to share what I'm exploring and shipping.</p>
+
+<img src="https://komarev.com/ghpvc/?username=varunkumarosb-code&amp;style=flat-square&amp;color=blueviolet" alt="Profile views" width="140">
+
+</div>
+
+<div align="center">
+
+<h2>Technology stack</h2>
 
 <!-- AUTO-STACK:START -->
 
-### Automatically detected stack
+<h3>Automatically detected stack</h3>
 
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white) ![React](https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=white) ![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white) ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white) ![Dart](https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white) ![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white) ![Turso](https://img.shields.io/badge/Turso-4FF8D2?style=flat-square&logo=turso&logoColor=white) ![Neon](https://img.shields.io/badge/Neon-00E599?style=flat-square&logo=neon&logoColor=white) ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare%20Workers-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white) ![Cloudflare D1](https://img.shields.io/badge/Cloudflare%20D1-F38020?style=flat-square&logo=cloudflare&logoColor=white) ![PocketBase](https://img.shields.io/badge/PocketBase-B8DBE4?style=flat-square&logo=pocketbase&logoColor=white) ![Render](https://img.shields.io/badge/Render-46E3B7?style=flat-square&logo=render&logoColor=white) ![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white) ![Scheduled Jobs](https://img.shields.io/badge/Scheduled%20Jobs-555555?style=flat-square&logo=clockify&logoColor=white)
+<p align="center"><img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&amp;logo=javascript&amp;logoColor=white" alt="JavaScript" /> <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript" /> <img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js" /> <img src="https://img.shields.io/badge/React-61DAFB?style=flat-square&amp;logo=react&amp;logoColor=white" alt="React" /> <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&amp;logo=nextdotjs&amp;logoColor=white" alt="Next.js" /> <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&amp;logo=vite&amp;logoColor=white" alt="Vite" /> <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python" /> <img src="https://img.shields.io/badge/Dart-0175C2?style=flat-square&amp;logo=dart&amp;logoColor=white" alt="Dart" /> <img src="https://img.shields.io/badge/Flutter-02569B?style=flat-square&amp;logo=flutter&amp;logoColor=white" alt="Flutter" /> <img src="https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&amp;logo=supabase&amp;logoColor=white" alt="Supabase" /> <img src="https://img.shields.io/badge/Turso-4FF8D2?style=flat-square&amp;logo=turso&amp;logoColor=white" alt="Turso" /> <img src="https://img.shields.io/badge/Neon-00E599?style=flat-square&amp;logo=neon&amp;logoColor=white" alt="Neon" /> <img src="https://img.shields.io/badge/Cloudflare%20Workers-F38020?style=flat-square&amp;logo=cloudflareworkers&amp;logoColor=white" alt="Cloudflare Workers" /> <img src="https://img.shields.io/badge/Cloudflare%20D1-F38020?style=flat-square&amp;logo=cloudflare&amp;logoColor=white" alt="Cloudflare D1" /> <img src="https://img.shields.io/badge/PocketBase-B8DBE4?style=flat-square&amp;logo=pocketbase&amp;logoColor=white" alt="PocketBase" /> <img src="https://img.shields.io/badge/Render-46E3B7?style=flat-square&amp;logo=render&amp;logoColor=white" alt="Render" /> <img src="https://img.shields.io/badge/Vercel-000000?style=flat-square&amp;logo=vercel&amp;logoColor=white" alt="Vercel" /> <img src="https://img.shields.io/badge/Scheduled%20Jobs-555555?style=flat-square&amp;logo=clockify&amp;logoColor=white" alt="Scheduled Jobs" /></p>
 
-_Scanned 40 owned repositories (including private repositories accessible to the configured token)._
+<p align="center">Scanned 40 owned repositories (including private repositories accessible to the configured token).</p>
 
 <!-- AUTO-STACK:END -->
 
-## GitHub activity
+</div>
 
-[![GitHub Streak](https://streak-stats.demolab.com?user=varunkumarosb-code&theme=dark&hide_border=true)](https://git.io/streak-stats)
+<div align="center">
 
-![GitHub Stats](./assets/stats.svg)
+<h2>GitHub activity</h2>
 
-![Top Languages](./assets/languages.svg)
+<img src="https://streak-stats.demolab.com?user=varunkumarosb-code&amp;theme=dark&amp;border=30363d" alt="GitHub Streak" width="495" style="max-width:100%;height:auto;border-radius:10px;">
 
-## CnG Soft & dual-remote workflow
+<img src="./assets/stats.svg" alt="GitHub Stats" width="495" style="max-width:100%;height:auto;">
 
-At **CnG Soft**, I value quality-first engineering: clear, maintainable code, thoughtful reviews, and dependable delivery.
+<img src="./assets/languages.svg" alt="Top Languages" width="495" style="max-width:100%;height:auto;">
 
-My **dual-remote Git workflow** keeps changes synchronized across configured origins while preserving a clear, reviewable history.
+</div>
+
+<div align="center">
+
+<h2>CnG Soft &amp; dual-remote workflow</h2>
+
+<p>At <strong>CnG Soft</strong>, I value quality-first engineering: clear, maintainable code, thoughtful reviews, and dependable delivery.</p>
+
+<p>My <strong>dual-remote Git workflow</strong> keeps changes synchronized across configured origins while preserving a clear, reviewable history.</p>
+
+</div>
