@@ -20,9 +20,9 @@ _Scanned 40 owned repositories (including private repositories accessible to the
 
 [![GitHub Streak](https://streak-stats.demolab.com?user=varunkumarosb-code&theme=dark&hide_border=true)](https://git.io/streak-stats)
 
-[![GitHub stats](https://github-readme-stats.vercel.app/api?username=varunkumarosb-code&show_icons=true&theme=dark&hide_border=true&count_private=true)](https://github.com/varunkumarosb-code)
+![GitHub Stats](./assets/stats.svg)
 
-[![Top languages](https://github-readme-stats.vercel.app/api/top-langs/?username=varunkumarosb-code&layout=compact&theme=dark&hide_border=true)](https://github.com/varunkumarosb-code)
+![Top Languages](./assets/languages.svg)
 
 ## CnG Soft & dual-remote workflow
 

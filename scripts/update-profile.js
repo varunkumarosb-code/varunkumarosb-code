@@ -3,9 +3,11 @@
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { aggregateMetrics, generateStatsSvg, generateLanguagesSvg } = require('./profile-cards');
 
 const OWNER = 'varunkumarosb-code';
 const README_PATH = path.resolve(__dirname, '..', 'README.md');
+const ASSETS_DIR = path.resolve(__dirname, '..', 'assets');
 const START_MARKER = '<!-- AUTO-STACK:START -->';
 const END_MARKER = '<!-- AUTO-STACK:END -->';
 const API_BASE_URL = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
@@ -203,6 +205,75 @@ async function mapWithConcurrency(items, limit, mapper) {
   return output;
 }
 
+function lastPageFromLink(link, fallback) {
+  const last = (link || '').match(/<([^>]+)>;\s*rel="last"/);
+  if (!last) return fallback;
+  const page = Number(new URL(last[1]).searchParams.get('page'));
+  return Number.isFinite(page) && page >= 0 ? page : fallback;
+}
+
+async function fetchRepositoryCommitCount(repository, token) {
+  const url = `${API_BASE_URL}/repos/${encodeURIComponent(OWNER)}/${encodeURIComponent(repository.name)}/commits?author=${encodeURIComponent(OWNER)}&per_page=1`;
+  const response = await githubGet(url, token);
+  const firstPage = await response.json();
+  return lastPageFromLink(response.headers.get('link'), firstPage.length);
+}
+
+async function fetchRepositoryLanguages(repository, token) {
+  const url = `${API_BASE_URL}/repos/${encodeURIComponent(OWNER)}/${encodeURIComponent(repository.name)}/languages`;
+  const response = await githubGet(url, token);
+  return response.json();
+}
+
+async function fetchRepositoryMetrics(repository, token) {
+  if (repository.size === 0) return { commits: 0, languages: {} };
+  const [commitResult, languageResult] = await Promise.allSettled([
+    fetchRepositoryCommitCount(repository, token),
+    fetchRepositoryLanguages(repository, token),
+  ]);
+  if (commitResult.status === 'rejected') {
+    console.warn(`[warn] Could not count commits in ${repository.full_name}: ${commitResult.reason.message}`);
+  }
+  if (languageResult.status === 'rejected') {
+    console.warn(`[warn] Could not fetch language data for ${repository.full_name}: ${languageResult.reason.message}`);
+  }
+  return {
+    commits: commitResult.status === 'fulfilled' ? commitResult.value : 0,
+    languages: languageResult.status === 'fulfilled' ? languageResult.value : {},
+  };
+}
+
+async function fetchPullRequestCount(query, token, label) {
+  const url = `${API_BASE_URL}/search/issues?q=${encodeURIComponent(query)}&per_page=1`;
+  try {
+    const response = await githubGet(url, token);
+    const result = await response.json();
+    return Number(result.total_count) || 0;
+  } catch (error) {
+    console.warn(`[warn] Could not fetch ${label} pull request count: ${error.message}`);
+    return 0;
+  }
+}
+
+async function fetchPullRequestTotals(token) {
+  const ownedAuthoredPrs = `user:${OWNER} is:pr author:${OWNER}`;
+  const [opened, merged] = await Promise.all([
+    fetchPullRequestCount(ownedAuthoredPrs, token, 'opened'),
+    fetchPullRequestCount(`${ownedAuthoredPrs} is:merged`, token, 'merged'),
+  ]);
+  return { opened, merged };
+}
+
+async function writeIfChanged(filePath, contents) {
+  try {
+    if (await fs.readFile(filePath, 'utf8') === contents) return false;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  await fs.writeFile(filePath, contents);
+  return true;
+}
+
 async function inspectRepository(repository, token, rootFileFetcher = fetchRootFiles) {
   const fullName = repository.full_name || `${OWNER}/${repository.name}`;
   if (repository.size === 0) {
@@ -225,17 +296,27 @@ async function updateProfile() {
   if (!token) throw new Error('Set METRICS_TOKEN (recommended) or GITHUB_TOKEN with access to the repositories to scan.');
 
   const repositories = await fetchOwnedRepositories(token);
-  const scanned = await mapWithConcurrency(repositories, 6, (repository) => inspectRepository(repository, token));
-  const technologies = new Set(scanned.flatMap((stack) => [...stack]));
-  const original = await fs.readFile(README_PATH, 'utf8');
-  const updated = replaceAutoStack(original, renderStack(technologies, repositories.length));
+  const [scannedStacks, repositoryMetrics, pullRequests] = await Promise.all([
+    mapWithConcurrency(repositories, 6, (repository) => inspectRepository(repository, token)),
+    mapWithConcurrency(repositories, 6, (repository) => fetchRepositoryMetrics(repository, token)),
+    fetchPullRequestTotals(token),
+  ]);
+  const technologies = new Set(scannedStacks.flatMap((stack) => [...stack]));
+  const metrics = aggregateMetrics(repositories, repositoryMetrics, pullRequests);
+  const readme = await fs.readFile(README_PATH, 'utf8');
+  const updatedReadme = replaceAutoStack(readme, renderStack(technologies, repositories.length));
+  await fs.mkdir(ASSETS_DIR, { recursive: true });
+  const [readmeChanged, statsChanged, languagesChanged] = await Promise.all([
+    writeIfChanged(README_PATH, updatedReadme),
+    writeIfChanged(path.join(ASSETS_DIR, 'stats.svg'), generateStatsSvg(metrics)),
+    writeIfChanged(path.join(ASSETS_DIR, 'languages.svg'), generateLanguagesSvg(metrics.languages)),
+  ]);
 
-  if (updated === original) {
-    console.log(`README.md is already up to date (${repositories.length} repositories scanned).`);
+  if (!readmeChanged && !statsChanged && !languagesChanged) {
+    console.log(`README.md and profile cards are already up to date (${repositories.length} owned repositories scanned).`);
     return false;
   }
-  await fs.writeFile(README_PATH, updated);
-  console.log(`Updated README.md from ${repositories.length} owned repositories; detected ${technologies.size} technologies.`);
+  console.log(`Updated profile README and SVG cards from ${repositories.length} owned repositories; detected ${technologies.size} technologies.`);
   return true;
 }
 
@@ -246,4 +327,14 @@ if (require.main === module) {
   });
 }
 
-module.exports = { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository, updateProfile };
+module.exports = {
+  detectStack,
+  renderStack,
+  replaceAutoStack,
+  mapWithConcurrency,
+  inspectRepository,
+  fetchRepositoryMetrics,
+  lastPageFromLink,
+  fetchPullRequestTotals,
+  updateProfile,
+};

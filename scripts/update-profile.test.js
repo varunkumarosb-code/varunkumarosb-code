@@ -2,7 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository } = require('./update-profile');
+const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository, lastPageFromLink } = require('./update-profile');
+const { aggregateMetrics, generateStatsSvg, generateLanguagesSvg } = require('./profile-cards');
 
 test('detects supported JavaScript, database, Python, edge and scheduled-job stacks', () => {
   const detected = detectStack([
@@ -92,6 +93,55 @@ test('continues scanning after per-repository 404 and 403 inspection errors', as
   } finally {
     console.warn = originalWarn;
   }
+});
+
+test('aggregates repository commits, pull requests, stars, and language byte counts', () => {
+  const metrics = aggregateMetrics(
+    [{ stargazers_count: 4 }, { stargazers_count: 7 }],
+    [
+      { commits: 12, languages: { JavaScript: 300, HTML: 100 } },
+      { commits: 3, languages: { JavaScript: 200, Python: 500 } },
+    ],
+    { opened: 8, merged: 5 },
+  );
+  assert.equal(metrics.totalCommits, 15);
+  assert.equal(metrics.pullRequestsOpened, 8);
+  assert.equal(metrics.pullRequestsMerged, 5);
+  assert.equal(metrics.contributedRepos, 2);
+  assert.equal(metrics.stars, 11);
+  assert.deepEqual(metrics.languages, { JavaScript: 500, HTML: 100, Python: 500 });
+});
+
+test('generates a self-contained dark stats SVG with requested totals', () => {
+  const svg = generateStatsSvg({
+    totalCommits: 1234, pullRequestsOpened: 24, pullRequestsMerged: 17, contributedRepos: 6, stars: 89,
+  });
+  assert.match(svg, /<svg[^>]+width="680"/);
+  assert.match(svg, /fill="#0d1117"/);
+  assert.match(svg, /stroke="#30363d"/);
+  assert.match(svg, /fill="#f0a23b"/);
+  assert.match(svg, />1,234</);
+  assert.match(svg, />24</);
+  assert.match(svg, /17 merged · 24 opened/);
+  assert.match(svg, />6</);
+  assert.match(svg, />89</);
+  assert.equal(svg.includes("https://"), false);
+});
+
+test('generates language SVGs with proportional bars, colors, and escaped labels', () => {
+  const svg = generateLanguagesSvg({ JavaScript: 750, Python: 250, 'C&Plus': 1 });
+  assert.match(svg, /JavaScript/);
+  assert.match(svg, /74\.9%/);
+  assert.match(svg, /Python/);
+  assert.match(svg, /25\.0%/);
+  assert.match(svg, /fill="#f1e05a"/);
+  assert.match(svg, /C&amp;Plus/);
+  assert.match(generateLanguagesSvg({}), /No language data available yet/);
+});
+
+test('reads commit totals from the last page of a REST pagination link', () => {
+  assert.equal(lastPageFromLink('<https://api.github.com/repos/a/b/commits?per_page=1&page=42>; rel="last"', 1), 42);
+  assert.equal(lastPageFromLink('', 1), 1);
 });
 
 test('maps work items while preserving input order', async () => {
