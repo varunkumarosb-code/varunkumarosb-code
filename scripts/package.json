@@ -1,0 +1,15 @@
+{
+  "name": "profile-readme-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automated, data-driven Profile README: scans all repos, auto-detects the tech stack, and rewrites the AUTO-STACK section of README.md.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "update-profile": "node update-profile.js",
+    "update-profile:dry-run": "node update-profile.js --dry-run",
+    "test": "node --test update-profile.test.js"
+  }
+}
