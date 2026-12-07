@@ -203,19 +203,29 @@ async function mapWithConcurrency(items, limit, mapper) {
   return output;
 }
 
+async function inspectRepository(repository, token, rootFileFetcher = fetchRootFiles) {
+  const fullName = repository.full_name || `${OWNER}/${repository.name}`;
+  if (repository.size === 0) {
+    console.warn(`[warn] Skipping ${fullName}: repository is empty (size is 0).`);
+    return new Set();
+  }
+
+  try {
+    const files = await rootFileFetcher(repository, token);
+    return detectStack(files, repository);
+  } catch (error) {
+    // A single inaccessible or concurrently emptied repository must not block the profile refresh.
+    console.warn(`[warn] Skipping ${fullName}: could not inspect repository: ${error.message}`);
+    return new Set();
+  }
+}
+
 async function updateProfile() {
   const token = process.env.METRICS_TOKEN || process.env.GITHUB_TOKEN;
   if (!token) throw new Error('Set METRICS_TOKEN (recommended) or GITHUB_TOKEN with access to the repositories to scan.');
 
   const repositories = await fetchOwnedRepositories(token);
-  const scanned = await mapWithConcurrency(repositories, 6, async (repository) => {
-    try {
-      const files = await fetchRootFiles(repository, token);
-      return detectStack(files, repository);
-    } catch (error) {
-      throw new Error(`Failed to inspect ${repository.full_name}: ${error.message}`);
-    }
-  });
+  const scanned = await mapWithConcurrency(repositories, 6, (repository) => inspectRepository(repository, token));
   const technologies = new Set(scanned.flatMap((stack) => [...stack]));
   const original = await fs.readFile(README_PATH, 'utf8');
   const updated = replaceAutoStack(original, renderStack(technologies, repositories.length));
@@ -236,4 +246,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, updateProfile };
+module.exports = { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository, updateProfile };

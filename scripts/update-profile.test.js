@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency } = require('./update-profile');
+const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository } = require('./update-profile');
 
 test('detects supported JavaScript, database, Python, edge and scheduled-job stacks', () => {
   const detected = detectStack([
@@ -44,6 +44,54 @@ test('renders deterministic flat-square Shields badges and repository scan count
   assert.ok(result.indexOf('JavaScript') < result.indexOf('Vercel'));
   assert.match(result, /style=flat-square/);
   assert.match(result, /Scanned 2 owned repositories/);
+});
+
+test('skips empty repositories without requesting their contents', async () => {
+  let fetchCalled = false;
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+  try {
+    const detected = await inspectRepository(
+      { full_name: 'owner/empty', name: 'empty', size: 0 },
+      'test-token',
+      async () => { fetchCalled = true; return []; },
+    );
+    assert.deepEqual([...detected], []);
+    assert.equal(fetchCalled, false);
+    assert.match(warnings[0], /owner\/empty.*repository is empty/);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('continues scanning after per-repository 404 and 403 inspection errors', async () => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+  try {
+    const repositories = [
+      { full_name: 'owner/empty-now', name: 'empty-now', size: 1 },
+      { full_name: 'owner/forbidden', name: 'forbidden', size: 1 },
+      { full_name: 'owner/good', name: 'good', size: 1 },
+    ];
+    const scanned = await mapWithConcurrency(repositories, 3, (repository) => inspectRepository(
+      repository,
+      'test-token',
+      async (repo) => {
+        if (repo.name === 'empty-now') throw new Error('GitHub API 404: This repository is empty.');
+        if (repo.name === 'forbidden') throw new Error('GitHub API 403: Resource not accessible.');
+        return [{ name: 'package.json', text: '{"dependencies":{"react":"^18"}}' }];
+      },
+    ));
+    assert.deepEqual([...scanned[0]], []);
+    assert.deepEqual([...scanned[1]], []);
+    assert.ok(scanned[2].has('React'));
+    assert.ok(warnings.some((message) => /404.*This repository is empty/.test(message)));
+    assert.ok(warnings.some((message) => /403.*Resource not accessible/.test(message)));
+  } finally {
+    console.warn = originalWarn;
+  }
 });
 
 test('maps work items while preserving input order', async () => {
