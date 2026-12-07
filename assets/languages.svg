@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="530" height="120" viewBox="0 0 530 120" role="img" aria-labelledby="title description">
+<title id="title">Top programming languages</title>
+<desc id="description">Language proportions based on byte counts across owned repositories.</desc>
+<rect x="0.5" y="0.5" width="529" height="119" rx="12" fill="#0d1117" stroke="#30363d"/>
+<text x="24" y="34" fill="#f0a23b" font-size="17" font-weight="700">Top Languages</text>
+<text x="24" y="53" fill="#8b949e" font-size="11">Share of detected source bytes</text>
+<text x="24" y="91" fill="#8b949e" font-size="13">No language data available yet.</text>
+</svg>
