@@ -20,10 +20,12 @@ _Scanned 40 owned repositories (including private repositories accessible to the
 
 [![GitHub Streak](https://streak-stats.demolab.com?user=varunkumarosb-code&theme=dark&hide_border=true)](https://git.io/streak-stats)
 
-[![GitHub stats](https://github-readme-stats.vercel.app/api?username=varunkumarosb-code&show_icons=true&include_all_commits=true&show=commits,prs,issues,contributions&theme=dark&hide_border=true)](https://github.com/varunkumarosb-code)
+[![GitHub stats](https://github-readme-stats.vercel.app/api?username=varunkumarosb-code&show_icons=true&theme=dark&hide_border=true&count_private=true)](https://github.com/varunkumarosb-code)
 
 [![Top languages](https://github-readme-stats.vercel.app/api/top-langs/?username=varunkumarosb-code&layout=compact&theme=dark&hide_border=true)](https://github.com/varunkumarosb-code)
 
 ## CnG Soft & dual-remote workflow
 
-I highlight my work with **CnG Soft** here and use a **dual-remote Git workflow** to keep repositories synchronized across their configured origins. The profile stack updater scans repositories I own that are visible to its GitHub token, then refreshes only the marked section above—everything else in this README remains yours to edit. To include private repositories in Actions, configure the `METRICS_TOKEN` repository secret with read access to all repositories to scan; the workflow falls back to its `GITHUB_TOKEN` when that secret is unset.
+At **CnG Soft**, I value quality-first engineering: clear, maintainable code, thoughtful reviews, and dependable delivery.
+
+My **dual-remote Git workflow** keeps changes synchronized across configured origins while preserving a clear, reviewable history.
