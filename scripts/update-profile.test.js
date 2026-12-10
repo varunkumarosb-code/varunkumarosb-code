@@ -1,0 +1,240 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository, lastPageFromLink, fetchContributionCalendar } = require('./update-profile');
+const { aggregateMetrics, generateStatsSvg, generateLanguagesSvg, calculateStreaks, generateStreakSvg, todayInTimeZone } = require('./profile-cards');
+
+test('detects supported JavaScript, database, Python, edge and scheduled-job stacks', () => {
+  const detected = detectStack([
+    { name: 'package.json', text: JSON.stringify({ dependencies: {
+      typescript: '^5', react: '^18', '@supabase/supabase-js': '^2',
+      '@libsql/client': '^0.5', '@neondatabase/serverless': '^0.9',
+    }, scripts: { cleanup: 'node cleanup.js' } }) },
+    { name: 'wrangler.toml', text: 'name = "worker"\n[[d1_databases]]\nbinding = "DB"' },
+    { name: 'requirements.txt', text: 'Django>=5.0\nrequests' },
+    { name: 'README.md', text: 'A PocketBase and Render deployment with cron jobs.' },
+  ]);
+  for (const technology of ['JavaScript', 'TypeScript', 'React', 'Supabase', 'Turso', 'Neon',
+    'Cloudflare Workers', 'Cloudflare D1', 'Python', 'Django', 'PocketBase', 'Render', 'Cron']) {
+    assert.ok(detected.has(technology), `expected ${technology}`);
+  }
+});
+
+test('detects Go, Dart, Flutter and Vercel from root configuration', () => {
+  const detected = detectStack([
+    { name: 'go.mod', text: 'module example.org/app' },
+    { name: 'pubspec.yaml', text: 'dependencies:\n  flutter:\n    sdk: flutter' },
+    { name: 'vercel.json', text: '{"crons": []}' },
+  ]);
+  for (const technology of ['Go', 'Dart', 'Flutter', 'Vercel', 'Cron']) assert.ok(detected.has(technology));
+});
+
+test('only replaces the delimited README region', () => {
+  const original = `Custom intro\n<!-- AUTO-STACK:START -->\nold generated text\n<!-- AUTO-STACK:END -->\nCustom footer`;
+  const updated = replaceAutoStack(original, 'new generated text');
+  assert.match(updated, /^Custom intro/);
+  assert.match(updated, /new generated text/);
+  assert.match(updated, /Custom footer$/);
+  assert.doesNotMatch(updated, /old generated text/);
+  assert.throws(() => replaceAutoStack('missing markers', 'replacement'), /must contain exactly one/);
+});
+
+test('renders deterministic flat-square Shields badges and repository scan count', () => {
+  const result = renderStack(new Set(['Vercel', 'JavaScript']), 2);
+  assert.ok(result.indexOf('JavaScript') < result.indexOf('Vercel'));
+  assert.match(result, /style=flat-square/);
+  assert.match(result, /<p align="center">/);
+  assert.match(result, /<img src=/);
+  assert.equal(result.includes("!["), false);
+  assert.match(result, /Scanned 2 owned repositories/);
+});
+
+test('skips empty repositories without requesting their contents', async () => {
+  let fetchCalled = false;
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+  try {
+    const detected = await inspectRepository(
+      { full_name: 'owner/empty', name: 'empty', size: 0 },
+      'test-token',
+      async () => { fetchCalled = true; return []; },
+    );
+    assert.deepEqual([...detected], []);
+    assert.equal(fetchCalled, false);
+    assert.match(warnings[0], /owner\/empty.*repository is empty/);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('continues scanning after per-repository 404 and 403 inspection errors', async () => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message) => warnings.push(message);
+  try {
+    const repositories = [
+      { full_name: 'owner/empty-now', name: 'empty-now', size: 1 },
+      { full_name: 'owner/forbidden', name: 'forbidden', size: 1 },
+      { full_name: 'owner/good', name: 'good', size: 1 },
+    ];
+    const scanned = await mapWithConcurrency(repositories, 3, (repository) => inspectRepository(
+      repository,
+      'test-token',
+      async (repo) => {
+        if (repo.name === 'empty-now') throw new Error('GitHub API 404: This repository is empty.');
+        if (repo.name === 'forbidden') throw new Error('GitHub API 403: Resource not accessible.');
+        return [{ name: 'package.json', text: '{"dependencies":{"react":"^18"}}' }];
+      },
+    ));
+    assert.deepEqual([...scanned[0]], []);
+    assert.deepEqual([...scanned[1]], []);
+    assert.ok(scanned[2].has('React'));
+    assert.ok(warnings.some((message) => /404.*This repository is empty/.test(message)));
+    assert.ok(warnings.some((message) => /403.*Resource not accessible/.test(message)));
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('aggregates repository commits, pull requests, stars, and language byte counts', () => {
+  const metrics = aggregateMetrics(
+    [{ stargazers_count: 4 }, { stargazers_count: 7 }],
+    [
+      { commits: 12, languages: { JavaScript: 300, HTML: 100 } },
+      { commits: 3, languages: { JavaScript: 200, Python: 500 } },
+    ],
+    { opened: 8, merged: 5 },
+  );
+  assert.equal(metrics.totalCommits, 15);
+  assert.equal(metrics.pullRequestsOpened, 8);
+  assert.equal(metrics.pullRequestsMerged, 5);
+  assert.equal(metrics.contributedRepos, 2);
+  assert.equal(metrics.stars, 11);
+  assert.deepEqual(metrics.languages, { JavaScript: 500, HTML: 100, Python: 500 });
+});
+
+test('generates a self-contained dark stats SVG with requested totals', () => {
+  const svg = generateStatsSvg({
+    totalCommits: 1234, pullRequestsOpened: 24, pullRequestsMerged: 17, contributedRepos: 6, stars: 89,
+  });
+  assert.match(svg, /<svg[^>]+width="495"/);
+  assert.match(svg, /rx="10" ry="10" fill="#0d1117" stroke="#30363d"/);
+  assert.match(svg, /@keyframes metric-fade/);
+  assert.match(svg, /fill="#f0a23b"/);
+  assert.match(svg, />1,234</);
+  assert.match(svg, />24</);
+  assert.match(svg, /17 merged · 24 opened/);
+  assert.match(svg, />6</);
+  assert.match(svg, />89</);
+  assert.equal(svg.includes("https://"), false);
+});
+
+test('generates language SVGs with proportional bars, colors, and escaped labels', () => {
+  const svg = generateLanguagesSvg({ JavaScript: 750, Python: 250, 'C&Plus': 1 });
+  assert.match(svg, /<svg[^>]+width="495"/);
+  assert.match(svg, /rx="10" ry="10" fill="#0d1117" stroke="#30363d"/);
+  assert.match(svg, /@keyframes language-grow/);
+  assert.match(svg, /JavaScript/);
+  assert.match(svg, /74\.9%/);
+  assert.match(svg, /Python/);
+  assert.match(svg, /25\.0%/);
+  assert.match(svg, /fill="#f1e05a"/);
+  assert.match(svg, /C&amp;Plus/);
+  assert.match(generateLanguagesSvg({}), /No language data available yet/);
+});
+
+test('reads commit totals from the last page of a REST pagination link', () => {
+  assert.equal(lastPageFromLink('<https://api.github.com/repos/a/b/commits?per_page=1&page=42>; rel="last"', 1), 42);
+  assert.equal(lastPageFromLink('', 1), 1);
+});
+
+test('calculates current and longest contribution streaks including yesterday cutoff', () => {
+  const calendar = {
+    totalContributions: 1507,
+    weeks: [
+      { contributionDays: [
+        { date: '2026-12-01', contributionCount: 2 },
+        { date: '2026-12-02', contributionCount: 1 },
+        { date: '2026-12-03', contributionCount: 0 },
+        { date: '2026-12-04', contributionCount: 1 },
+        { date: '2026-12-05', contributionCount: 4 },
+        { date: '2026-12-06', contributionCount: 2 },
+        { date: '2026-12-07', contributionCount: 0 },
+      ] },
+    ],
+  };
+  const streaks = calculateStreaks(calendar, '2026-12-07');
+  assert.equal(streaks.totalContributions, 1507);
+  assert.deepEqual(streaks.totalRange, { start: '2026-12-01', end: '2026-12-07' });
+  assert.deepEqual(streaks.currentStreak, { count: 3, start: '2026-12-04', end: '2026-12-06' });
+  assert.deepEqual(streaks.longestStreak, { count: 3, start: '2026-12-04', end: '2026-12-06' });
+});
+
+test('calculates streaks against Asia/Kolkata calendar date and resets after inactive yesterday', () => {
+  assert.equal(todayInTimeZone(new Date('2026-12-07T20:00:00Z')), '2026-12-08');
+  const days = [
+    { date: '2026-12-06', contributionCount: 0 },
+    { date: '2026-12-07', contributionCount: 5 },
+    { date: '2026-12-08', contributionCount: 1 },
+    { date: '2026-12-09', contributionCount: 0 },
+  ];
+  assert.deepEqual(calculateStreaks({ weeks: [{ contributionDays: days }] }, '2026-12-08').currentStreak,
+    { count: 2, start: '2026-12-07', end: '2026-12-08' });
+  assert.deepEqual(calculateStreaks({ weeks: [{ contributionDays: days }] }, '2026-12-10').currentStreak,
+    { count: 0, start: null, end: null });
+});
+
+test('generates a native dark streak SVG with totals, ranges, flame, and animation', () => {
+  const svg = generateStreakSvg({
+    totalContributions: 1507,
+    totalRange: { start: '2026-01-01', end: '2026-12-31' },
+    currentStreak: { count: 12, start: '2026-12-01', end: '2026-12-12' },
+    longestStreak: { count: 27, start: '2026-05-01', end: '2026-05-27' },
+  });
+  assert.match(svg, /<svg[^>]+width="495" height="195" viewBox="0 0 495 195"/);
+  assert.match(svg, /rx="10" ry="10" fill="#0d1117" stroke="#30363d"/);
+  assert.match(svg, /1,507/);
+  assert.match(svg, /12 days/);
+  assert.match(svg, /27/);
+  assert.match(svg, /Jan 1, 2026 – Dec 31, 2026/);
+  assert.match(svg, /May 1, 2026 – May 27, 2026/);
+  assert.match(svg, /#fc6d26/);
+  assert.match(svg, /#ffa657/);
+  assert.match(svg, /@keyframes flame-pulse/);
+  assert.match(svg, /<path d=/);
+});
+
+test('requests the authenticated GraphQL contribution calendar', async () => {
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return {
+      ok: true,
+      json: async () => ({ data: { user: { contributionsCollection: { contributionCalendar: {
+        totalContributions: 1501, weeks: [],
+      } } } } }),
+    };
+  };
+  try {
+    const calendar = await fetchContributionCalendar('private-aware-token', 'varunkumarosb-code');
+    assert.equal(calendar.totalContributions, 1501);
+    assert.match(request.url, /graphql$/);
+    assert.equal(request.options.method, 'POST');
+    assert.equal(request.options.headers.Authorization, 'Bearer private-aware-token');
+    const payload = JSON.parse(request.options.body);
+    assert.equal(payload.variables.login, 'varunkumarosb-code');
+    assert.match(payload.query, /contributionCalendar/);
+    assert.match(payload.query, /totalContributions/);
+    assert.match(payload.query, /contributionCount/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('maps work items while preserving input order', async () => {
+  const result = await mapWithConcurrency([3, 1, 2], 2, async (value) => value * 2);
+  assert.deepEqual(result, [6, 2, 4]);
+});
