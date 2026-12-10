@@ -47,3 +47,5 @@
 <p>My <strong>dual-remote Git workflow</strong> keeps changes synchronized across configured origins while preserving a clear, reviewable history.</p>
 
 </div>
+
+<p align="center"><sub>Maintainer guide: <a href="./docs/profile-metrics.md">refreshing private contribution metrics</a></sub></p>
