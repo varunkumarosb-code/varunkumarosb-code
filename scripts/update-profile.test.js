@@ -2,8 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository, lastPageFromLink } = require('./update-profile');
-const { aggregateMetrics, generateStatsSvg, generateLanguagesSvg } = require('./profile-cards');
+const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository, lastPageFromLink, fetchContributionCalendar } = require('./update-profile');
+const { aggregateMetrics, generateStatsSvg, generateLanguagesSvg, calculateStreaks, generateStreakSvg, todayInTimeZone } = require('./profile-cards');
 
 test('detects supported JavaScript, database, Python, edge and scheduled-job stacks', () => {
   const detected = detectStack([
@@ -148,6 +148,90 @@ test('generates language SVGs with proportional bars, colors, and escaped labels
 test('reads commit totals from the last page of a REST pagination link', () => {
   assert.equal(lastPageFromLink('<https://api.github.com/repos/a/b/commits?per_page=1&page=42>; rel="last"', 1), 42);
   assert.equal(lastPageFromLink('', 1), 1);
+});
+
+test('calculates current and longest contribution streaks including yesterday cutoff', () => {
+  const calendar = {
+    totalContributions: 1507,
+    weeks: [
+      { contributionDays: [
+        { date: '2026-12-01', contributionCount: 2 },
+        { date: '2026-12-02', contributionCount: 1 },
+        { date: '2026-12-03', contributionCount: 0 },
+        { date: '2026-12-04', contributionCount: 1 },
+        { date: '2026-12-05', contributionCount: 4 },
+        { date: '2026-12-06', contributionCount: 2 },
+        { date: '2026-12-07', contributionCount: 0 },
+      ] },
+    ],
+  };
+  const streaks = calculateStreaks(calendar, '2026-12-07');
+  assert.equal(streaks.totalContributions, 1507);
+  assert.deepEqual(streaks.totalRange, { start: '2026-12-01', end: '2026-12-07' });
+  assert.deepEqual(streaks.currentStreak, { count: 3, start: '2026-12-04', end: '2026-12-06' });
+  assert.deepEqual(streaks.longestStreak, { count: 3, start: '2026-12-04', end: '2026-12-06' });
+});
+
+test('calculates streaks against Asia/Kolkata calendar date and resets after inactive yesterday', () => {
+  assert.equal(todayInTimeZone(new Date('2026-12-07T20:00:00Z')), '2026-12-08');
+  const days = [
+    { date: '2026-12-06', contributionCount: 0 },
+    { date: '2026-12-07', contributionCount: 5 },
+    { date: '2026-12-08', contributionCount: 1 },
+    { date: '2026-12-09', contributionCount: 0 },
+  ];
+  assert.deepEqual(calculateStreaks({ weeks: [{ contributionDays: days }] }, '2026-12-08').currentStreak,
+    { count: 2, start: '2026-12-07', end: '2026-12-08' });
+  assert.deepEqual(calculateStreaks({ weeks: [{ contributionDays: days }] }, '2026-12-10').currentStreak,
+    { count: 0, start: null, end: null });
+});
+
+test('generates a native dark streak SVG with totals, ranges, flame, and animation', () => {
+  const svg = generateStreakSvg({
+    totalContributions: 1507,
+    totalRange: { start: '2026-01-01', end: '2026-12-31' },
+    currentStreak: { count: 12, start: '2026-12-01', end: '2026-12-12' },
+    longestStreak: { count: 27, start: '2026-05-01', end: '2026-05-27' },
+  });
+  assert.match(svg, /<svg[^>]+width="495" height="195" viewBox="0 0 495 195"/);
+  assert.match(svg, /rx="10" ry="10" fill="#0d1117" stroke="#30363d"/);
+  assert.match(svg, /1,507/);
+  assert.match(svg, /12 days/);
+  assert.match(svg, /27/);
+  assert.match(svg, /Jan 1, 2026 – Dec 31, 2026/);
+  assert.match(svg, /May 1, 2026 – May 27, 2026/);
+  assert.match(svg, /#fc6d26/);
+  assert.match(svg, /#ffa657/);
+  assert.match(svg, /@keyframes flame-pulse/);
+  assert.match(svg, /<path d=/);
+});
+
+test('requests the authenticated GraphQL contribution calendar', async () => {
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return {
+      ok: true,
+      json: async () => ({ data: { user: { contributionsCollection: { contributionCalendar: {
+        totalContributions: 1501, weeks: [],
+      } } } } }),
+    };
+  };
+  try {
+    const calendar = await fetchContributionCalendar('private-aware-token', 'varunkumarosb-code');
+    assert.equal(calendar.totalContributions, 1501);
+    assert.match(request.url, /graphql$/);
+    assert.equal(request.options.method, 'POST');
+    assert.equal(request.options.headers.Authorization, 'Bearer private-aware-token');
+    const payload = JSON.parse(request.options.body);
+    assert.equal(payload.variables.login, 'varunkumarosb-code');
+    assert.match(payload.query, /contributionCalendar/);
+    assert.match(payload.query, /totalContributions/);
+    assert.match(payload.query, /contributionCount/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('maps work items while preserving input order', async () => {

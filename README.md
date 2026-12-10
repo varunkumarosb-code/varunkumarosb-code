@@ -30,7 +30,7 @@
 
 <h2>GitHub activity</h2>
 
-<img src="https://streak-stats.demolab.com?user=varunkumarosb-code&amp;theme=dark&amp;border=30363d" alt="GitHub Streak" width="495" style="max-width:100%;height:auto;border-radius:10px;">
+<img src="./assets/streak.svg" alt="GitHub Streak" width="495" style="max-width:100%;height:auto;">
 
 <img src="./assets/stats.svg" alt="GitHub Stats" width="495" style="max-width:100%;height:auto;">
 

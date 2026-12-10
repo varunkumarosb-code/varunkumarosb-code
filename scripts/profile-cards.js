@@ -75,6 +75,130 @@ function generateLanguagesSvg(languageBytes = {}, limit = 8) {
     `${rows}${emptyMessage}\n</svg>\n`;
 }
 
+const STREAK_TIME_ZONE = 'Asia/Kolkata';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function todayInTimeZone(now = new Date(), timeZone = STREAK_TIME_ZONE) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function dateOrdinal(date) {
+  const timestamp = Date.parse(`${date}T00:00:00Z`);
+  return Number.isFinite(timestamp) ? Math.floor(timestamp / DAY_MS) : NaN;
+}
+
+function calculateStreaks(calendar = {}, asOfDate = todayInTimeZone()) {
+  const days = (calendar.weeks || [])
+    .flatMap((week) => week.contributionDays || [])
+    .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day.date) && Number.isFinite(dateOrdinal(day.date)))
+    .map((day) => ({ date: day.date, count: Math.max(0, Number(day.contributionCount) || 0) }))
+    .sort((first, second) => first.date.localeCompare(second.date));
+  const uniqueDays = [...new Map(days.map((day) => [day.date, day])).values()];
+  const byDate = new Map(uniqueDays.map((day) => [day.date, day.count]));
+  const firstDate = uniqueDays[0]?.date || null;
+  const lastDate = uniqueDays.at(-1)?.date || null;
+
+  let longestStreak = { count: 0, start: null, end: null };
+  let runStart = null;
+  let runCount = 0;
+  let previousOrdinal = null;
+  for (const day of uniqueDays) {
+    const ordinal = dateOrdinal(day.date);
+    if (day.count > 0) {
+      if (runCount === 0 || ordinal !== previousOrdinal + 1) {
+        runStart = day.date;
+        runCount = 1;
+      } else {
+        runCount += 1;
+      }
+      // Keep the earliest range when maximum-length streaks tie.
+      if (runCount > longestStreak.count) {
+        longestStreak = { count: runCount, start: runStart, end: day.date };
+      }
+    } else {
+      runStart = null;
+      runCount = 0;
+    }
+    previousOrdinal = ordinal;
+  }
+
+  const yesterdayOrdinal = dateOrdinal(asOfDate) - 1;
+  const yesterday = new Date(yesterdayOrdinal * DAY_MS).toISOString().slice(0, 10);
+  const currentEnd = (byDate.get(asOfDate) || 0) > 0
+    ? asOfDate
+    : (byDate.get(yesterday) || 0) > 0 ? yesterday : null;
+  let currentCount = 0;
+  let currentStart = null;
+  if (currentEnd) {
+    let ordinal = dateOrdinal(currentEnd);
+    while (true) {
+      const date = new Date(ordinal * DAY_MS).toISOString().slice(0, 10);
+      if ((byDate.get(date) || 0) <= 0) break;
+      currentCount += 1;
+      currentStart = date;
+      ordinal -= 1;
+    }
+  }
+
+  const summedContributions = uniqueDays.reduce((sum, day) => sum + day.count, 0);
+  const reportedTotal = Number(calendar.totalContributions);
+  return {
+    totalContributions: Number.isFinite(reportedTotal) ? reportedTotal : summedContributions,
+    totalRange: { start: firstDate, end: lastDate },
+    currentStreak: { count: currentCount, start: currentStart, end: currentEnd },
+    longestStreak,
+    timeZone: STREAK_TIME_ZONE,
+  };
+}
+
+function formatStreakDate(date) {
+  if (!date) return '—';
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric',
+  }).format(parsed);
+}
+
+function streakDateRange(range) {
+  if (!range?.start || !range?.end) return 'No date range available';
+  return `${formatStreakDate(range.start)} – ${formatStreakDate(range.end)}`;
+}
+
+function generateStreakSvg(streaks = {}) {
+  const total = numberLabel(streaks.totalContributions);
+  const currentCount = Number(streaks.currentStreak?.count) || 0;
+  const longestCount = Number(streaks.longestStreak?.count) || 0;
+  const currentRange = currentCount ? streakDateRange(streaks.currentStreak) : 'No active streak';
+  const longestRange = longestCount ? streakDateRange(streaks.longestStreak) : 'No streak yet';
+  const totalRange = streakDateRange(streaks.totalRange);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="495" height="195" viewBox="0 0 495 195" role="img" aria-labelledby="title description">\n` +
+    '<title id="title">GitHub contribution streak</title>\n' +
+    '<desc id="description">' + escapeXml(`${total} contributions from ${totalRange}; current streak ${currentCount} days; longest streak ${longestCount} days from ${longestRange}.`) + '</desc>\n' +
+    '<style>@keyframes flame-pulse{0%,100%{filter:drop-shadow(0 0 1px #fc6d26);transform:scale(1)}50%{filter:drop-shadow(0 0 6px #ffa657);transform:scale(1.06)}}@keyframes number-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}.flame{transform-box:fill-box;transform-origin:center;animation:flame-pulse 2.4s ease-in-out infinite}.streak-number{animation:number-in .75s ease-out both}@media(prefers-reduced-motion:reduce){.flame,.streak-number{animation:none}}</style>\n' +
+    '<rect x="0.5" y="0.5" width="494" height="194" rx="10" ry="10" fill="#0d1117" stroke="#30363d"/>\n' +
+    '<line x1="165" y1="22" x2="165" y2="173" stroke="#30363d"/><line x1="330" y1="22" x2="330" y2="173" stroke="#30363d"/>\n' +
+    '<text x="82.5" y="34" text-anchor="middle" fill="#ffa657" font-size="10" font-weight="700" letter-spacing="1">TOTAL CONTRIBUTIONS</text>\n' +
+    `<text class="streak-number" x="82.5" y="92" text-anchor="middle" fill="#f5f7fa" font-size="36" font-weight="700">${escapeXml(total)}</text>\n` +
+    `<text x="82.5" y="122" text-anchor="middle" fill="#8b949e" font-size="8">${escapeXml(totalRange)}</text>\n` +
+    '<g class="flame"><path d="M247.5 43c-2 13-15 17-15 33 0 10 6 18 15 18s15-8 15-18c0-9-5-15-10-21 0 8-3 11-6 13 2-10 0-18 1-25Z" fill="#fc6d26"/><path d="M247.5 74c-4 5-7 9-7 14a7 7 0 0 0 14 0c0-5-3-9-7-14Z" fill="#ffa657"/></g>\n' +
+    '<text x="247.5" y="119" text-anchor="middle" fill="#ffa657" font-size="10" font-weight="700" letter-spacing="1">CURRENT STREAK</text>\n' +
+    `<text class="streak-number" x="247.5" y="151" text-anchor="middle" fill="#f5f7fa" font-size="25" font-weight="700">${currentCount} days</text>\n` +
+    `<text x="247.5" y="169" text-anchor="middle" fill="#8b949e" font-size="8">${escapeXml(currentRange)}</text>\n` +
+    '<text x="412.5" y="34" text-anchor="middle" fill="#ffa657" font-size="10" font-weight="700" letter-spacing="1">LONGEST STREAK</text>\n' +
+    `<text class="streak-number" x="412.5" y="92" text-anchor="middle" fill="#f5f7fa" font-size="36" font-weight="700">${longestCount}</text>\n` +
+    '<text x="412.5" y="112" text-anchor="middle" fill="#8b949e" font-size="10">days</text>\n' +
+    `<text x="412.5" y="137" text-anchor="middle" fill="#8b949e" font-size="8">${escapeXml(longestRange)}</text>\n` +
+    '</svg>\n';
+}
+
 function aggregateMetrics(repositories, repositoryMetrics, pullRequests = {}) {
   const languages = {};
   let totalCommits = 0;
@@ -97,4 +221,7 @@ function aggregateMetrics(repositories, repositoryMetrics, pullRequests = {}) {
   };
 }
 
-module.exports = { LANGUAGE_COLORS, escapeXml, generateStatsSvg, generateLanguagesSvg, aggregateMetrics };
+module.exports = {
+  LANGUAGE_COLORS, escapeXml, generateStatsSvg, generateLanguagesSvg, aggregateMetrics,
+  STREAK_TIME_ZONE, todayInTimeZone, calculateStreaks, generateStreakSvg,
+};

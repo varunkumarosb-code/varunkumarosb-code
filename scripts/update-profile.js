@@ -3,7 +3,13 @@
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { aggregateMetrics, generateStatsSvg, generateLanguagesSvg } = require('./profile-cards');
+const {
+  aggregateMetrics,
+  generateStatsSvg,
+  generateLanguagesSvg,
+  calculateStreaks,
+  generateStreakSvg,
+} = require('./profile-cards');
 
 const OWNER = 'varunkumarosb-code';
 const README_PATH = path.resolve(__dirname, '..', 'README.md');
@@ -266,6 +272,46 @@ async function fetchPullRequestTotals(token) {
   return { opened, merged };
 }
 
+async function fetchContributionCalendar(token, username = OWNER) {
+  const query = `query ProfileContributionCalendar($login: String!) {
+    user(login: $login) {
+      contributionsCollection {
+        contributionCalendar {
+          totalContributions
+          weeks {
+            contributionDays {
+              contributionCount
+              date
+            }
+          }
+        }
+      }
+    }
+  }`;
+  const response = await fetch(`${API_BASE_URL}/graphql`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'varunkumarosb-code-profile-updater',
+    },
+    body: JSON.stringify({ query, variables: { login: username } }),
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`GitHub GraphQL API ${response.status}: ${body.slice(0, 500)}`);
+  }
+  const result = await response.json();
+  if (result.errors?.length) {
+    throw new Error(`GitHub GraphQL API error: ${result.errors.map((error) => error.message).join('; ')}`);
+  }
+  const calendar = result.data?.user?.contributionsCollection?.contributionCalendar;
+  if (!calendar) throw new Error(`No contribution calendar returned for ${username}.`);
+  return calendar;
+}
+
 async function writeIfChanged(filePath, contents) {
   try {
     if (await fs.readFile(filePath, 'utf8') === contents) return false;
@@ -298,23 +344,26 @@ async function updateProfile() {
   if (!token) throw new Error('Set METRICS_TOKEN (recommended) or GITHUB_TOKEN with access to the repositories to scan.');
 
   const repositories = await fetchOwnedRepositories(token);
-  const [scannedStacks, repositoryMetrics, pullRequests] = await Promise.all([
+  const [scannedStacks, repositoryMetrics, pullRequests, contributionCalendar] = await Promise.all([
     mapWithConcurrency(repositories, 6, (repository) => inspectRepository(repository, token)),
     mapWithConcurrency(repositories, 6, (repository) => fetchRepositoryMetrics(repository, token)),
     fetchPullRequestTotals(token),
+    fetchContributionCalendar(token),
   ]);
   const technologies = new Set(scannedStacks.flatMap((stack) => [...stack]));
   const metrics = aggregateMetrics(repositories, repositoryMetrics, pullRequests);
+  const streaks = calculateStreaks(contributionCalendar);
   const readme = await fs.readFile(README_PATH, 'utf8');
   const updatedReadme = replaceAutoStack(readme, renderStack(technologies, repositories.length));
   await fs.mkdir(ASSETS_DIR, { recursive: true });
-  const [readmeChanged, statsChanged, languagesChanged] = await Promise.all([
+  const [readmeChanged, statsChanged, languagesChanged, streakChanged] = await Promise.all([
     writeIfChanged(README_PATH, updatedReadme),
     writeIfChanged(path.join(ASSETS_DIR, 'stats.svg'), generateStatsSvg(metrics)),
     writeIfChanged(path.join(ASSETS_DIR, 'languages.svg'), generateLanguagesSvg(metrics.languages)),
+    writeIfChanged(path.join(ASSETS_DIR, 'streak.svg'), generateStreakSvg(streaks)),
   ]);
 
-  if (!readmeChanged && !statsChanged && !languagesChanged) {
+  if (!readmeChanged && !statsChanged && !languagesChanged && !streakChanged) {
     console.log(`README.md and profile cards are already up to date (${repositories.length} owned repositories scanned).`);
     return false;
   }
@@ -338,5 +387,6 @@ module.exports = {
   fetchRepositoryMetrics,
   lastPageFromLink,
   fetchPullRequestTotals,
+  fetchContributionCalendar,
   updateProfile,
 };
