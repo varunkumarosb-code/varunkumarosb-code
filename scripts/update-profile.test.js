@@ -178,11 +178,12 @@ test('calculates streaks against Asia/Kolkata calendar date and resets after ina
     { date: '2026-12-06', contributionCount: 0 },
     { date: '2026-12-07', contributionCount: 5 },
     { date: '2026-12-08', contributionCount: 1 },
-    { date: '2026-12-09', contributionCount: 0 },
+    { date: '2026-12-09', contributionCount: 25 },
   ];
   assert.deepEqual(calculateStreaks({ weeks: [{ contributionDays: days }] }, '2026-12-08').currentStreak,
     { count: 2, start: '2026-12-07', end: '2026-12-08' });
-  assert.deepEqual(calculateStreaks({ weeks: [{ contributionDays: days }] }, '2026-12-10').currentStreak,
+  assert.equal(calculateStreaks({ weeks: [{ contributionDays: days }] }, '2026-12-08').longestStreak.count, 2);
+  assert.deepEqual(calculateStreaks({ weeks: [{ contributionDays: days }] }, '2026-12-11').currentStreak,
     { count: 0, start: null, end: null });
 });
 
@@ -206,31 +207,91 @@ test('generates a native dark streak SVG with totals, ranges, flame, and animati
   assert.match(svg, /<path d=/);
 });
 
-test('requests the authenticated GraphQL contribution calendar', async () => {
+test('requests the authenticated viewer contribution calendar first', async () => {
   const originalFetch = globalThis.fetch;
-  let request;
+  const originalLog = console.log;
+  const requests = [];
+  const logs = [];
+  console.log = (...args) => logs.push(args.join(' '));
   globalThis.fetch = async (url, options) => {
-    request = { url, options };
+    requests.push({ url, options });
     return {
+      status: 200,
       ok: true,
-      json: async () => ({ data: { user: { contributionsCollection: { contributionCalendar: {
-        totalContributions: 1501, weeks: [],
+      json: async () => ({ data: { viewer: { contributionsCollection: { contributionCalendar: {
+        totalContributions: 1513, weeks: [],
       } } } } }),
     };
   };
   try {
     const calendar = await fetchContributionCalendar('private-aware-token', 'varunkumarosb-code');
-    assert.equal(calendar.totalContributions, 1501);
-    assert.match(request.url, /graphql$/);
-    assert.equal(request.options.method, 'POST');
-    assert.equal(request.options.headers.Authorization, 'Bearer private-aware-token');
-    const payload = JSON.parse(request.options.body);
-    assert.equal(payload.variables.login, 'varunkumarosb-code');
+    assert.equal(calendar.totalContributions, 1513);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, 'https://api.github.com/graphql');
+    assert.equal(requests[0].options.method, 'POST');
+    assert.equal(requests[0].options.headers.Authorization, 'Bearer private-aware-token');
+    assert.equal(requests[0].options.headers['User-Agent'], 'Profile-Streak-Updater');
+    assert.equal(requests[0].options.headers['Content-Type'], 'application/json');
+    const payload = JSON.parse(requests[0].options.body);
+    assert.match(payload.query, /viewer\s*\{/);
     assert.match(payload.query, /contributionCalendar/);
     assert.match(payload.query, /totalContributions/);
     assert.match(payload.query, /contributionCount/);
+    assert.ok(logs.some((line) => line.includes('HTTP status: 200')));
   } finally {
     globalThis.fetch = originalFetch;
+    console.log = originalLog;
+  }
+});
+
+test('logs GraphQL errors and falls back from viewer data to user login', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalLog = console.log;
+  const requests = [];
+  const logs = [];
+  console.log = (...args) => logs.push(args.join(' '));
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    const responseData = requests.length === 1
+      ? { errors: [{ message: 'viewer field unavailable' }], data: { viewer: null } }
+      : { data: { user: { contributionsCollection: { contributionCalendar: {
+        totalContributions: 1513, weeks: [],
+      } } } } };
+    return { status: 200, ok: true, json: async () => responseData };
+  };
+  try {
+    const calendar = await fetchContributionCalendar('private-aware-token', 'varunkumarosb-code');
+    assert.equal(calendar.totalContributions, 1513);
+    assert.equal(requests.length, 2);
+    assert.ok(JSON.parse(requests[0].options.body).query.includes('viewer {'));
+    const fallback = JSON.parse(requests[1].options.body);
+    assert.match(fallback.query, /user\(login: \$login\)/);
+    assert.equal(fallback.variables.login, 'varunkumarosb-code');
+    assert.ok(logs.some((line) => line.includes('viewer field unavailable')));
+    assert.ok(logs.filter((line) => line.includes('HTTP status: 200')).length === 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.log = originalLog;
+  }
+});
+
+test('logs GraphQL error arrays returned with non-success HTTP statuses', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalLog = console.log;
+  const logs = [];
+  console.log = (...args) => logs.push(args.join(' '));
+  globalThis.fetch = async () => ({
+    status: 401,
+    ok: false,
+    text: async () => JSON.stringify({ errors: [{ message: 'Bad credentials' }] }),
+  });
+  try {
+    await assert.rejects(fetchContributionCalendar('invalid-token'), /GitHub GraphQL API 401/);
+    assert.ok(logs.some((line) => line.includes('HTTP status: 401')));
+    assert.ok(logs.some((line) => line.includes('Bad credentials')));
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.log = originalLog;
   }
 });
 
