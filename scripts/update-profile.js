@@ -273,43 +273,61 @@ async function fetchPullRequestTotals(token) {
 }
 
 async function fetchContributionCalendar(token, username = OWNER) {
-  const query = `query ProfileContributionCalendar($login: String!) {
-    user(login: $login) {
-      contributionsCollection {
-        contributionCalendar {
-          totalContributions
-          weeks {
-            contributionDays {
-              contributionCount
-              date
-            }
-          }
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'User-Agent': 'Profile-Streak-Updater',
+    'Content-Type': 'application/json',
+  };
+  const calendarSelection = `contributionsCollection {
+    contributionCalendar {
+      totalContributions
+      weeks {
+        contributionDays {
+          contributionCount
+          date
         }
       }
     }
   }`;
-  const response = await fetch(`${API_BASE_URL}/graphql`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'varunkumarosb-code-profile-updater',
-    },
-    body: JSON.stringify({ query, variables: { login: username } }),
-  });
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`GitHub GraphQL API ${response.status}: ${body.slice(0, 500)}`);
+
+  async function queryGraphQL(query, variables = {}) {
+    const response = await fetch('https://api.github.com/graphql', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ query, variables }),
+    });
+    console.log(`[info] GitHub GraphQL HTTP status: ${response.status}`);
+    if (!response.ok) {
+      const body = await response.text();
+      try {
+        const errorPayload = JSON.parse(body);
+        if (errorPayload.errors?.length) {
+          console.log('[warn] GitHub GraphQL errors:', JSON.stringify(errorPayload.errors));
+        }
+      } catch {
+        // Non-JSON HTTP error bodies are still reported in the thrown status message.
+      }
+      throw new Error(`GitHub GraphQL API ${response.status}: ${body.slice(0, 500)}`);
+    }
+    const result = await response.json();
+    if (result.errors?.length) {
+      console.log('[warn] GitHub GraphQL errors:', JSON.stringify(result.errors));
+    }
+    return result;
   }
-  const result = await response.json();
-  if (result.errors?.length) {
-    throw new Error(`GitHub GraphQL API error: ${result.errors.map((error) => error.message).join('; ')}`);
-  }
-  const calendar = result.data?.user?.contributionsCollection?.contributionCalendar;
-  if (!calendar) throw new Error(`No contribution calendar returned for ${username}.`);
-  return calendar;
+
+  const viewerResult = await queryGraphQL(`query ProfileViewerContributionCalendar {\n  viewer {\n    ${calendarSelection}\n  }\n}`);
+  const viewerCalendar = viewerResult.data?.viewer?.contributionsCollection?.contributionCalendar;
+  if (viewerCalendar) return viewerCalendar;
+
+  console.log(`[info] GraphQL viewer calendar unavailable; falling back to user(login: ${username}).`);
+  const userResult = await queryGraphQL(
+    `query ProfileUserContributionCalendar($login: String!) {\n  user(login: $login) {\n    ${calendarSelection}\n  }\n}`,
+    { login: username },
+  );
+  const userCalendar = userResult.data?.user?.contributionsCollection?.contributionCalendar;
+  if (!userCalendar) throw new Error(`No contribution calendar returned for viewer or user ${username}.`);
+  return userCalendar;
 }
 
 async function writeIfChanged(filePath, contents) {

@@ -97,7 +97,7 @@ function dateOrdinal(date) {
 function calculateStreaks(calendar = {}, asOfDate = todayInTimeZone()) {
   const days = (calendar.weeks || [])
     .flatMap((week) => week.contributionDays || [])
-    .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day.date) && Number.isFinite(dateOrdinal(day.date)))
+    .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day.date) && day.date <= asOfDate && Number.isFinite(dateOrdinal(day.date)))
     .map((day) => ({ date: day.date, count: Math.max(0, Number(day.contributionCount) || 0) }))
     .sort((first, second) => first.date.localeCompare(second.date));
   const uniqueDays = [...new Map(days.map((day) => [day.date, day])).values()];
