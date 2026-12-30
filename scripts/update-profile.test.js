@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository, lastPageFromLink, fetchContributionCalendar } = require('./update-profile');
+const { detectStack, renderStack, replaceAutoStack, mapWithConcurrency, inspectRepository, lastPageFromLink, fetchContributionCalendar, fetchRepositoryMetrics } = require('./update-profile');
 const { aggregateMetrics, generateStatsSvg, generateLanguagesSvg, calculateStreaks, generateStreakSvg, todayInTimeZone } = require('./profile-cards');
 
 test('detects supported JavaScript, database, Python, edge and scheduled-job stacks', () => {
@@ -100,19 +100,44 @@ test('continues scanning after per-repository 404 and 403 inspection errors', as
 
 test('aggregates repository commits, pull requests, stars, and language byte counts', () => {
   const metrics = aggregateMetrics(
-    [{ stargazers_count: 4 }, { stargazers_count: 7 }],
+    [{ stargazers_count: 4 }, { stargazers_count: 7 }, { stargazers_count: 2, fork: true }],
     [
       { commits: 12, languages: { JavaScript: 300, HTML: 100 } },
       { commits: 3, languages: { JavaScript: 200, Python: 500 } },
+      { commits: 50, languages: { Java: 900000, JavaScript: 200000 } },
     ],
     { opened: 8, merged: 5 },
   );
-  assert.equal(metrics.totalCommits, 15);
+  assert.equal(metrics.totalCommits, 65);
   assert.equal(metrics.pullRequestsOpened, 8);
   assert.equal(metrics.pullRequestsMerged, 5);
-  assert.equal(metrics.contributedRepos, 2);
-  assert.equal(metrics.stars, 11);
+  assert.equal(metrics.contributedRepos, 3);
+  assert.equal(metrics.stars, 13);
   assert.deepEqual(metrics.languages, { JavaScript: 500, HTML: 100, Python: 500 });
+});
+
+test('skips language API requests for forks while retaining their commit activity', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url) => {
+    requests.push(url);
+    return {
+      ok: true,
+      headers: { get: () => null },
+      json: async () => [{ sha: 'commit' }],
+    };
+  };
+  try {
+    const metrics = await fetchRepositoryMetrics({
+      name: 'upstream-fork', full_name: 'varunkumarosb-code/upstream-fork', fork: true, size: 128,
+    }, 'test-token');
+    assert.equal(metrics.commits, 1);
+    assert.deepEqual(metrics.languages, {});
+    assert.equal(requests.length, 1);
+    assert.match(requests[0], /\/commits\\?/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('generates a self-contained dark stats SVG with requested totals', () => {
@@ -136,6 +161,7 @@ test('generates language SVGs with proportional bars, colors, and escaped labels
   assert.match(svg, /<svg[^>]+width="495"/);
   assert.match(svg, /rx="10" ry="10" fill="#0d1117" stroke="#30363d"/);
   assert.match(svg, /@keyframes language-grow/);
+  assert.match(svg, /Original repositories only · forks excluded/);
   assert.match(svg, /JavaScript/);
   assert.match(svg, /74\.9%/);
   assert.match(svg, /Python/);
