@@ -2,7 +2,7 @@
 
 <h1>Hi, I'm Varun 👋</h1>
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;size=20&amp;duration=3500&amp;pause=900&amp;color=F0A23B&amp;center=true&amp;vCenter=true&amp;width=495&amp;height=80&amp;lines=Founder+%26+Lead+Engineer+%40+CnG+Soft;Cloud-Native+Architect+%26+Full-Stack+Developer;TypeScript+%E2%80%A2+Python+%E2%80%A2+Go+%E2%80%A2+Cloudflare" alt="Founder and Lead Engineer at CnG Soft; Cloud-Native Architect and Full-Stack Developer; TypeScript, Python, Go, and Cloudflare" width="495" style="max-width:100%;height:auto;">
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;size=20&amp;duration=3500&amp;pause=900&amp;color=F0A23B&amp;center=true&amp;vCenter=true&amp;width=700&amp;height=80&amp;lines=Founder+%26+Lead+Engineer+%40+CnG+Soft;Cloud-Native+Architect+%26+Full-Stack+Developer;TypeScript+%E2%80%A2+Python+%E2%80%A2+Go+%E2%80%A2+Cloudflare" alt="Founder and Lead Engineer at CnG Soft; Cloud-Native Architect and Full-Stack Developer; TypeScript, Python, Go, and Cloudflare" width="700" style="max-width:100%;height:auto;">
 
 <p>I build software across the web and cloud-native ecosystem, and use this profile to share what I'm exploring and shipping.</p>
 
