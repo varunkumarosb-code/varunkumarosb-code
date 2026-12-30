@@ -67,11 +67,11 @@ function generateLanguagesSvg(languageBytes = {}, limit = 8) {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="495" height="${height}" viewBox="0 0 495 ${height}" role="img" aria-labelledby="title description">\n` +
     '<title id="title">Top programming languages</title>\n' +
-    '<desc id="description">Language proportions based on byte counts across owned repositories.</desc>\n' +
+    '<desc id="description">Language proportions by source bytes in original owned repositories, excluding forks.</desc>\n' +
     '<style>@keyframes language-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}.language-bar{transform-box:fill-box;transform-origin:left center;animation:language-grow .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--bar-delay,0ms)}@media(prefers-reduced-motion:reduce){.language-bar{animation:none}}</style>\n' +
     `<rect x="0.5" y="0.5" width="494" height="${height - 1}" rx="10" ry="10" fill="#0d1117" stroke="#30363d"/>\n` +
     '<text x="24" y="34" fill="#f0a23b" font-size="17" font-weight="700">Top Languages</text>\n' +
-    '<text x="24" y="53" fill="#8b949e" font-size="11">Share of detected source bytes</text>\n' +
+    '<text x="24" y="53" fill="#8b949e" font-size="11">Original repositories only · forks excluded</text>\n' +
     `${rows}${emptyMessage}\n</svg>\n`;
 }
 
@@ -203,12 +203,18 @@ function aggregateMetrics(repositories, repositoryMetrics, pullRequests = {}) {
   const languages = {};
   let totalCommits = 0;
   let contributedRepos = 0;
-  for (const metrics of repositoryMetrics) {
+  for (const [index, metrics] of repositoryMetrics.entries()) {
+    const repository = repositories[index] || {};
     const commits = Math.max(0, Number(metrics.commits) || 0);
     totalCommits += commits;
     if (commits > 0) contributedRepos += 1;
-    for (const [language, bytes] of Object.entries(metrics.languages || {})) {
-      languages[language] = (languages[language] || 0) + Math.max(0, Number(bytes) || 0);
+
+    // Forks can duplicate huge upstream codebases and distort the profile's language mix.
+    // Keep them in activity totals, but only count languages from original repositories.
+    if (!repository.fork) {
+      for (const [language, bytes] of Object.entries(metrics.languages || {})) {
+        languages[language] = (languages[language] || 0) + Math.max(0, Number(bytes) || 0);
+      }
     }
   }
   return {

@@ -237,7 +237,7 @@ async function fetchRepositoryMetrics(repository, token) {
   if (repository.size === 0) return { commits: 0, languages: {} };
   const [commitResult, languageResult] = await Promise.allSettled([
     fetchRepositoryCommitCount(repository, token),
-    fetchRepositoryLanguages(repository, token),
+    repository.fork ? Promise.resolve({}) : fetchRepositoryLanguages(repository, token),
   ]);
   if (commitResult.status === 'rejected') {
     console.warn(`[warn] Could not count commits in ${repository.full_name}: ${commitResult.reason.message}`);
